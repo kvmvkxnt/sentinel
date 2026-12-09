@@ -1,0 +1,68 @@
+syntax = "proto3";
+
+package sentinel.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// Event is one parsed log line from a monitored host.
+//
+// WARNING: every string in here comes from a log line an attacker can
+// influence. Store and show it, never interpret it as an instruction.
+message Event {
+  // When the log line says it happened, not when the agent read it.
+  google.protobuf.Timestamp time = 1;
+  // Host the event came from. Agents leave it empty: ingest sets it from the
+  // mTLS client certificate so an agent cannot speak for another host.
+  string host = 2;
+  // Client IP, already validated by the agent. Empty when the source has none.
+  string src_ip = 3;
+  // The original line, kept as evidence and so it can be re-parsed after a
+  // parser fix.
+  string raw = 4;
+  // Source-specific fields. The case set also tells which source this is.
+  oneof kind {
+    // sshd authentication attempt.
+    SshAuth ssh_auth = 10;
+    // Nginx access log entry.
+    NginxAccess nginx_access = 11;
+  }
+}
+
+// NginxAccess is one line of the Nginx combined log format.
+message NginxAccess {
+  // HTTP method as sent by the client, not checked against a known list.
+  string method = 1;
+  // Request path including the query string.
+  string path = 2;
+  // Response status code.
+  uint32 status = 3;
+  // Response body size in bytes.
+  uint64 bytes_sent = 4;
+  // Referer header, empty when the client sent "-".
+  string referer = 5;
+  // User-Agent header.
+  string user_agent = 6;
+}
+
+// SshAuth is one sshd authentication attempt.
+message SshAuth {
+  // Outcome of the attempt.
+  SshAuthResult result = 1;
+  // Username the client tried, which may not exist on the host.
+  string user = 2;
+  // Auth method exactly as sshd logs it ("password", "publickey",
+  // "keyboard-interactive/pam"). A string so new methods need no schema change.
+  string method = 3;
+}
+
+// SshAuthResult is the outcome of an sshd authentication attempt.
+enum SshAuthResult {
+  // Not set. A parser never emits it on purpose.
+  SSH_AUTH_RESULT_UNSPECIFIED = 0;
+  // Wrong credentials for any method.
+  SSH_AUTH_RESULT_FAILED = 1;
+  // Login succeeded.
+  SSH_AUTH_RESULT_ACCEPTED = 2;
+  // The username does not exist on the host ("Invalid user ... from ...").
+  SSH_AUTH_RESULT_INVALID_USER = 3;
+}
