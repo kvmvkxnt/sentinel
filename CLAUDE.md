@@ -206,9 +206,13 @@ no checklists of every file touched, no "This PR introduces a comprehensive...".
 - secret scan: gitleaks over the PR's commits
 - compose: `docker compose config` validates `deploy/docker-compose.yml`
 - Go: `gofmt`, `go vet`, `go test -race` across the `go.work` workspace
+- Proto: in `proto/`, `buf lint`; `buf generate` must leave no diff; on PRs,
+  `buf breaking` against the base branch (skipped while the base has no
+  `proto/`)
 - Python: `ruff` and `pytest` in every service folder with a `pyproject.toml`
 - TypeScript: `pnpm -r` lint, typecheck, test across the pnpm workspace
 
-Each language job skips until that workspace exists. When adding a service,
+Each language job skips until that workspace exists (`proto` until
+`proto/buf.yaml` does). When adding a service,
 register it in the workspace (`go.work`, a `pyproject.toml`, or
 `pnpm-workspace.yaml`) so CI picks it up. Evals join CI once `evals/` exists.
