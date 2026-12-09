@@ -67,6 +67,44 @@ jobs:
           go vet $pkgs
           go test -race $pkgs
 
+  proto:
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: buf-action
+        uses: bufbuild/buf-action@v1
+        if: hashFiles('proto/buf.yaml') != ''
+        with:
+          setup_only: true
+          version: 1.76.0
+      - name: setup go
+        uses: actions/setup-go@v5
+        if: hashFiles('proto/buf.yaml') != ''
+        with:
+          go-version-file: go.work
+      - name: lint
+        if: hashFiles('proto/buf.yaml') != ''
+        working-directory: proto
+        run: buf lint
+      - name: generate
+        if: hashFiles('proto/buf.yaml') != ''
+        working-directory: proto
+        run: |
+          buf generate
+          git diff --exit-code
+      - name: breaking
+        if: hashFiles('proto/buf.yaml') != '' && github.event_name == 'pull_request'
+        working-directory: proto
+        run: |
+          if git cat-file -e "origin/${{ github.base_ref }}:proto/buf.yaml" 2>/dev/null; then
+            buf breaking --against '../.git#ref=origin/${{ github.base_ref }},subdir=proto'
+          else
+            echo "base has no proto/, nothing to compare"
+          fi
+
   python:
     runs-on: ubuntu-latest
     steps:

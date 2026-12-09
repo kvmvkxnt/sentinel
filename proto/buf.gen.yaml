@@ -1,0 +1,14 @@
+version: v2
+clean: true
+inputs:
+  - directory: .
+managed:
+  enabled: true
+  override:
+    - file_option: go_package_prefix
+      value: github.com/kvmvkxnt/sentinel/proto/gen/go
+plugins:
+  - local:
+      ["go", "run", "google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12"]
+    out: gen/go
+    opt: paths=source_relative
